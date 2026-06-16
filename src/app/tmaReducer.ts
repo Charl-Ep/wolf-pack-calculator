@@ -1,0 +1,137 @@
+import { inferMode, type ConsoleMode } from '../domain/projection';
+import { ModelEventKind, type ModelEvent } from '../domain/types';
+import { INITIAL_HEADING, INITIAL_PRECISION, INITIAL_SPEED, TARGET_COUNT, TARGET_IDS } from './tmaDefaults';
+import { TmaActionError } from './tmaErrors';
+
+export type TmaState = {
+  events: ModelEvent[];
+  initialHeading: number;
+  initialSpeed: number;
+  courseHeading: number;
+  odometerNm: number;
+  speedKn: number;
+  measurementPrecisionDeg: number;
+  targetLabels: string[];
+  observationInputs: string[];
+  visibleTargets: boolean[];
+};
+
+export type TmaAction =
+  | { kind: 'set-initial-heading'; value: number }
+  | { kind: 'set-initial-speed'; value: number }
+  | { kind: 'set-course-heading'; value: number }
+  | { kind: 'set-odometer'; value: number }
+  | { kind: 'set-speed'; value: number }
+  | { kind: 'set-measurement-precision'; value: number }
+  | { kind: 'set-target-label'; index: number; value: string }
+  | { kind: 'set-observation-input'; index: number; value: string }
+  | { kind: 'set-visible-target'; index: number; value: boolean }
+  | { kind: 'reset'; timestamp: number }
+  | { kind: 'toggle-course'; timestamp: number }
+  | { kind: 'toggle-speed'; timestamp: number }
+  | { kind: 'submit-observation'; timestamp: number; targetId: string; index: number };
+
+export function makeInitEvent(headingDeg: number, speedKn: number, timestamp = Date.now()): ModelEvent {
+  return { kind: ModelEventKind.Init, timestamp, headingDeg, speedKn };
+}
+
+export function initialTmaState(timestamp = Date.now()): TmaState {
+  return {
+    events: [makeInitEvent(INITIAL_HEADING, INITIAL_SPEED, timestamp)],
+    initialHeading: INITIAL_HEADING,
+    initialSpeed: INITIAL_SPEED,
+    courseHeading: INITIAL_HEADING,
+    odometerNm: 0,
+    speedKn: INITIAL_SPEED,
+    measurementPrecisionDeg: INITIAL_PRECISION,
+    targetLabels: TARGET_IDS,
+    observationInputs: Array.from({ length: TARGET_COUNT }, () => ''),
+    visibleTargets: Array.from({ length: TARGET_COUNT }, () => true),
+  };
+}
+
+function updateAt<T>(values: T[], index: number, value: T): T[] {
+  return values.map((entry, entryIndex) => (entryIndex === index ? value : entry));
+}
+
+function appendEvent(state: TmaState, event: ModelEvent): TmaState {
+  return { ...state, events: [...state.events, event] };
+}
+
+function requireObservationMode(mode: ConsoleMode): void {
+  if (mode === 'course-changing') {
+    throw new TmaActionError('observation-disabled-during-course-change');
+  }
+  if (mode === 'speed-changing') {
+    throw new TmaActionError('observation-disabled-during-speed-change');
+  }
+}
+
+export function reduceTmaState(state: TmaState, action: TmaAction): TmaState {
+  const mode = inferMode(state.events);
+
+  switch (action.kind) {
+    case 'set-initial-heading':
+      return { ...state, initialHeading: action.value };
+    case 'set-initial-speed':
+      return { ...state, initialSpeed: action.value };
+    case 'set-course-heading':
+      return { ...state, courseHeading: action.value };
+    case 'set-odometer':
+      return { ...state, odometerNm: action.value };
+    case 'set-speed':
+      return { ...state, speedKn: action.value };
+    case 'set-measurement-precision':
+      return { ...state, measurementPrecisionDeg: action.value };
+    case 'set-target-label':
+      return { ...state, targetLabels: updateAt(state.targetLabels, action.index, action.value) };
+    case 'set-observation-input':
+      return { ...state, observationInputs: updateAt(state.observationInputs, action.index, action.value) };
+    case 'set-visible-target':
+      return { ...state, visibleTargets: updateAt(state.visibleTargets, action.index, action.value) };
+    case 'reset':
+      return { ...state, events: [makeInitEvent(state.initialHeading, state.initialSpeed, action.timestamp)] };
+    case 'toggle-course':
+      if (mode === 'speed-changing') {
+        throw new TmaActionError('course-action-disabled-during-speed-change');
+      }
+      if (mode === 'course-changing') {
+        return appendEvent(state, { kind: ModelEventKind.CourseChangeEnd, timestamp: action.timestamp, headingDeg: state.courseHeading });
+      }
+      if (mode === 'cruise') {
+        return appendEvent(state, { kind: ModelEventKind.CourseChangeStart, timestamp: action.timestamp });
+      }
+      throw new TmaActionError('course-end-requires-course-change');
+    case 'toggle-speed':
+      if (mode === 'course-changing') {
+        throw new TmaActionError('speed-action-disabled-during-course-change');
+      }
+      if (mode === 'speed-changing') {
+        return appendEvent(state, { kind: ModelEventKind.SpeedChangeEnd, timestamp: action.timestamp, odometerNm: state.odometerNm, speedKn: state.speedKn });
+      }
+      if (mode === 'cruise') {
+        return appendEvent(state, { kind: ModelEventKind.SpeedChangeStart, timestamp: action.timestamp, odometerNm: state.odometerNm });
+      }
+      throw new TmaActionError('speed-end-requires-speed-change');
+    case 'submit-observation': {
+      requireObservationMode(mode);
+      const value = Number(state.observationInputs[action.index]);
+      if (!Number.isFinite(value)) {
+        throw new TmaActionError('invalid-observation-input');
+      }
+      return {
+        ...state,
+        events: [...state.events, { kind: ModelEventKind.Observation, timestamp: action.timestamp, targetId: action.targetId, bearingDeg: value, bearingMode: 'relative' }],
+        observationInputs: updateAt(state.observationInputs, action.index, ''),
+      };
+    }
+  }
+}
+
+export function tmaReducer(state: TmaState, action: TmaAction): TmaState {
+  return reduceTmaState(state, action);
+}
+
+export function inferStateMode(state: TmaState): ConsoleMode {
+  return inferMode(state.events);
+}
