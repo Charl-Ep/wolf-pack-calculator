@@ -8,29 +8,44 @@ import { ModelEventKind } from '../domain/types';
 describe('tma reducer', () => {
   it('updates draft-only state without creating model events', () => {
     const state = initialTmaState(100000);
-    const next = reduceTmaState(state, { kind: 'set-observation-input', index: 0, value: '33.5' });
+    const next = reduceTmaState(state, { kind: 'set-observation-input', bearingMode: 'relative', index: 0, value: '33.5' });
 
     expect(next.events).toHaveLength(1);
-    expect(next.observationInputs[0]).toBe('33.5');
+    expect(next.observationInputs.relative[0]).toBe('33.5');
   });
 
-  it('appends valid model events and clears submitted observation draft', () => {
+  it('appends relative observation events and clears the relative draft', () => {
     const initial = initialTmaState(100000);
-    const withInput = reduceTmaState(initial, { kind: 'set-observation-input', index: 0, value: '12' });
-    const next = reduceTmaState(withInput, { kind: 'submit-observation', timestamp: 120000, targetId: '1', index: 0 });
+    const withInput = reduceTmaState(initial, { kind: 'set-observation-input', bearingMode: 'relative', index: 0, value: '12' });
+    const next = reduceTmaState(withInput, { kind: 'submit-observation', timestamp: 120000, targetId: '1', bearingMode: 'relative', index: 0 });
 
-    expect(next.events.at(-1)?.kind).toBe(ModelEventKind.Observation);
-    expect(next.observationInputs[0]).toBe('');
+    const event = next.events.at(-1);
+    expect(event?.kind).toBe(ModelEventKind.Observation);
+    expect(event?.kind === ModelEventKind.Observation ? event.bearingMode : undefined).toBe('relative');
+    expect(next.observationInputs.relative[0]).toBe('');
+  });
+
+  it('appends absolute observation events and clears only the absolute draft', () => {
+    const initial = initialTmaState(100000);
+    const withRelative = reduceTmaState(initial, { kind: 'set-observation-input', bearingMode: 'relative', index: 0, value: '12' });
+    const withAbsolute = reduceTmaState(withRelative, { kind: 'set-observation-input', bearingMode: 'absolute', index: 0, value: '45' });
+    const next = reduceTmaState(withAbsolute, { kind: 'submit-observation', timestamp: 120000, targetId: '1', bearingMode: 'absolute', index: 0 });
+
+    const event = next.events.at(-1);
+    expect(event?.kind).toBe(ModelEventKind.Observation);
+    expect(event?.kind === ModelEventKind.Observation ? event.bearingMode : undefined).toBe('absolute');
+    expect(next.observationInputs.relative[0]).toBe('12');
+    expect(next.observationInputs.absolute[0]).toBe('');
   });
 
   it('throws recoverable action error without mutating state for invalid observations', () => {
-    const withInput = reduceTmaState(initialTmaState(100000), { kind: 'set-observation-input', index: 0, value: '12' });
+    const withInput = reduceTmaState(initialTmaState(100000), { kind: 'set-observation-input', bearingMode: 'relative', index: 0, value: '12' });
     const state = reduceTmaState(withInput, { kind: 'toggle-course', timestamp: 110000 });
 
-    expect(() => reduceTmaState(state, { kind: 'submit-observation', timestamp: 120000, targetId: '1', index: 0 }))
+    expect(() => reduceTmaState(state, { kind: 'submit-observation', timestamp: 120000, targetId: '1', bearingMode: 'relative', index: 0 }))
       .toThrow(TmaActionError);
     expect(state.events).toHaveLength(2);
-    expect(state.observationInputs[0]).toBe('12');
+    expect(state.observationInputs.relative[0]).toBe('12');
   });
 
   it('derives mode from latest state instead of stale caller data', () => {

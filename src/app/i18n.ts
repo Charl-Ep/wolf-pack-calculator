@@ -19,6 +19,8 @@ export type MessageKey =
   | 'label.speedChangeEnd'
   | 'label.target'
   | 'label.observation'
+  | 'label.relativeBearing'
+  | 'label.absoluteBearing'
   | 'label.aob'
   | 'label.map'
   | 'label.show'
@@ -29,7 +31,8 @@ export type MessageKey =
   | 'event.courseChangeEnd'
   | 'event.speedChangeStart'
   | 'event.speedChangeEnd'
-  | 'event.observationBearing'
+  | 'event.relativeBearing'
+  | 'event.absoluteBearing'
   | 'event.headingAbbr'
   | 'event.odometerAbbr'
   | 'mode.cruise'
@@ -60,6 +63,8 @@ const messages: Record<Locale, Record<MessageKey, string>> = {
     'label.speedChangeEnd': '变速结束',
     'label.target': '目标',
     'label.observation': '观测',
+    'label.relativeBearing': '相对方位',
+    'label.absoluteBearing': '绝对方位',
     'label.aob': 'AOB',
     'label.map': '地图',
     'label.show': '显示',
@@ -70,7 +75,8 @@ const messages: Record<Locale, Record<MessageKey, string>> = {
     'event.courseChangeEnd': '变向结束',
     'event.speedChangeStart': '变速开始',
     'event.speedChangeEnd': '变速结束',
-    'event.observationBearing': '方位',
+    'event.relativeBearing': '相对方位',
+    'event.absoluteBearing': '绝对方位',
     'event.headingAbbr': 'hdg',
     'event.odometerAbbr': 'odo',
     'mode.cruise': '巡航',
@@ -100,6 +106,8 @@ const messages: Record<Locale, Record<MessageKey, string>> = {
     'label.speedChangeEnd': 'End speed',
     'label.target': 'Target',
     'label.observation': 'Bearing',
+    'label.relativeBearing': 'Rel bearing',
+    'label.absoluteBearing': 'Abs bearing',
     'label.aob': 'AOB',
     'label.map': 'Map',
     'label.show': 'Show',
@@ -110,7 +118,8 @@ const messages: Record<Locale, Record<MessageKey, string>> = {
     'event.courseChangeEnd': 'Course change end',
     'event.speedChangeStart': 'Speed change start',
     'event.speedChangeEnd': 'Speed change end',
-    'event.observationBearing': 'bearing',
+    'event.relativeBearing': 'relative bearing',
+    'event.absoluteBearing': 'absolute bearing',
     'event.headingAbbr': 'hdg',
     'event.odometerAbbr': 'odo',
     'mode.cruise': 'Cruise',

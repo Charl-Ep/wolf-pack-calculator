@@ -8,6 +8,8 @@ type TargetMatrixProps = {
     labels: {
       target: string;
       observation: string;
+      relativeBearing: string;
+      absoluteBearing: string;
       speed: string;
       heading: string;
       aob: string;
@@ -15,14 +17,19 @@ type TargetMatrixProps = {
       show: string;
     };
     targetLabels: string[];
-    observationInputs: string[];
+    observationInputs: {
+      relative: string[];
+      absolute: string[];
+    };
     visibleTargets: boolean[];
     targetMap: Map<string, TargetResult>;
     currentOwnShip: OwnShipSnapshot | undefined;
     observationDisabled: boolean;
     setTargetLabel: (index: number, value: string) => void;
-    setObservationInput: (index: number, value: string) => void;
-    submitObservation: (targetId: string, index: number) => void;
+    setRelativeObservationInput: (index: number, value: string) => void;
+    setAbsoluteObservationInput: (index: number, value: string) => void;
+    submitRelativeObservation: (targetId: string, index: number) => void;
+    submitAbsoluteObservation: (targetId: string, index: number) => void;
     setVisibleTarget: (index: number, value: boolean) => void;
   };
 };
@@ -37,19 +44,36 @@ export function TargetMatrix({ model }: TargetMatrixProps) {
 
       <div className="row-label">{model.labels.observation}</div>
       {TARGET_IDS.map((targetId, index) => (
-        <input
-          key={targetId}
-          className="bearing-input"
-          disabled={model.observationDisabled}
-          value={model.observationInputs[index]}
-          onChange={(event) => model.setObservationInput(index, event.target.value)}
-          onKeyDown={(event: KeyboardEvent<HTMLInputElement>) => {
-            if (event.key === 'Enter') {
-              event.preventDefault();
-              model.submitObservation(targetId, index);
-            }
-          }}
-        />
+        <div key={targetId} className="bearing-split">
+          <input
+            className="bearing-input"
+            disabled={model.observationDisabled}
+            placeholder={model.labels.relativeBearing}
+            title={model.labels.relativeBearing}
+            value={model.observationInputs.relative[index]}
+            onChange={(event) => model.setRelativeObservationInput(index, event.target.value)}
+            onKeyDown={(event: KeyboardEvent<HTMLInputElement>) => {
+              if (event.key === 'Enter') {
+                event.preventDefault();
+                model.submitRelativeObservation(targetId, index);
+              }
+            }}
+          />
+          <input
+            className="bearing-input"
+            disabled={model.observationDisabled}
+            placeholder={model.labels.absoluteBearing}
+            title={model.labels.absoluteBearing}
+            value={model.observationInputs.absolute[index]}
+            onChange={(event) => model.setAbsoluteObservationInput(index, event.target.value)}
+            onKeyDown={(event: KeyboardEvent<HTMLInputElement>) => {
+              if (event.key === 'Enter') {
+                event.preventDefault();
+                model.submitAbsoluteObservation(targetId, index);
+              }
+            }}
+          />
+        </div>
       ))}
 
       <div className="row-label">{model.labels.speed}</div>

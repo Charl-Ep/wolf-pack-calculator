@@ -8,7 +8,8 @@ type EventListLabels = {
   courseChangeEnd: string;
   speedChangeStart: string;
   speedChangeEnd: string;
-  observationBearing: string;
+  relativeBearing: string;
+  absoluteBearing: string;
   headingAbbr: string;
   odometerAbbr: string;
 };
@@ -25,8 +26,10 @@ function describeEvent(event: ModelEvent, targetLabels: string[], labels: EventL
       return `${labels.speedChangeStart} ${labels.odometerAbbr} ${formatNumber(event.odometerNm, 2)} nm`;
     case ModelEventKind.SpeedChangeEnd:
       return `${labels.speedChangeEnd} ${labels.odometerAbbr} ${formatNumber(event.odometerNm, 2)} nm / ${formatNumber(event.speedKn, 1)} kn`;
-    case ModelEventKind.Observation:
-      return `${targetLabel(targetLabels, event.targetId)} ${labels.observationBearing} ${formatNumber(event.bearingDeg, 1)}`;
+    case ModelEventKind.Observation: {
+      const bearingLabel = event.bearingMode === 'absolute' ? labels.absoluteBearing : labels.relativeBearing;
+      return `${targetLabel(targetLabels, event.targetId)} ${bearingLabel} ${formatNumber(event.bearingDeg, 1)}`;
+    }
   }
 }
 
