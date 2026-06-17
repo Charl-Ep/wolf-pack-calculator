@@ -9,17 +9,14 @@ import { defaultLocale, translate, type MessageKey } from './i18n';
 import { messageKeyForTmaActionError, TmaActionError } from './tmaErrors';
 import { toast } from './toast';
 
-function headingDisplay(state: ReturnType<typeof projectOwnShipNow>, t: (key: MessageKey) => string): string {
+function headingDisplay(state: ReturnType<typeof projectOwnShipNow>): string {
   if (!state) {
     return '--';
   }
-  return state.headingState === 'changing' ? t('label.headingChanging') : state.snapshot.headingDeg.toFixed(1);
+  return state.snapshot.headingDeg.toFixed(1);
 }
 
 function modeDisplay(mode: ReturnType<typeof inferMode>, t: (key: MessageKey) => string): string {
-  if (mode === 'course-changing') {
-    return t('mode.courseChanging');
-  }
   if (mode === 'speed-changing') {
     return t('mode.speedChanging');
   }
@@ -78,7 +75,6 @@ export function useTmaCalculator() {
         reset: t('label.reset'),
         newHeading: t('label.newHeading'),
         course: t('label.course'),
-        courseEnd: t('label.courseEnd'),
         odometer: t('label.odometer'),
         speed: t('label.speed'),
         speedChange: t('label.speedChange'),
@@ -97,7 +93,7 @@ export function useTmaCalculator() {
       mode,
       modeDisplay: modeDisplay(mode, t),
       relativeTimeDisplay,
-      headingDisplay: headingDisplay(current, t),
+      headingDisplay: headingDisplay(current),
       currentSpeedKn: current?.snapshot.speedKn ?? 0,
       setInitialHeading: (value: number) => applyAction({ kind: 'set-initial-heading', value }),
       setInitialSpeed: (value: number) => applyAction({ kind: 'set-initial-speed', value }),
@@ -106,7 +102,7 @@ export function useTmaCalculator() {
       setSpeed: (value: number) => applyAction({ kind: 'set-speed', value }),
       setMeasurementPrecision: (value: number) => applyAction({ kind: 'set-measurement-precision', value }),
       reset: () => applyAction({ kind: 'reset', timestamp: Date.now() }),
-      toggleCourse: () => applyAction({ kind: 'toggle-course', timestamp: Date.now() }),
+      changeCourse: () => applyAction({ kind: 'change-course', timestamp: Date.now() }),
       toggleSpeed: () => applyAction({ kind: 'toggle-speed', timestamp: Date.now() }),
     },
     targets: {
@@ -137,8 +133,7 @@ export function useTmaCalculator() {
     events: {
       labels: {
         init: t('event.init'),
-        courseChangeStart: t('event.courseChangeStart'),
-        courseChangeEnd: t('event.courseChangeEnd'),
+        courseChange: t('event.courseChange'),
         speedChangeStart: t('event.speedChangeStart'),
         speedChangeEnd: t('event.speedChangeEnd'),
         relativeBearing: t('event.relativeBearing'),

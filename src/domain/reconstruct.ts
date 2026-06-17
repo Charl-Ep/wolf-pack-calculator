@@ -1,11 +1,12 @@
-import { absoluteFromRelativeBearing, addPoint, circularTurnDisplacement, headingVector, normalizeAngleDeg, scalePoint, velocityVector } from './geometry';
+import { absoluteFromRelativeBearing, addPoint, headingVector, normalizeAngleDeg, scalePoint, velocityVector } from './geometry';
 import { relativeSeconds, secondsToHours } from './time';
 import { ModelEventKind, type ModelEvent, ObservationSnapshot, OwnShipSnapshot, Point, ProcessedEvent, ReconstructionResult } from './types';
 
 type ManeuverPhase =
   | { kind: 'cruise' }
-  | { kind: 'speed-changing'; startOdometerNm: number; startPosition: Point; startHeadingDeg: number; startTimeSeconds: number }
-  | { kind: 'course-changing'; startPosition: Point; startHeadingDeg: number; startSpeedKn: number; startTimeSeconds: number };
+  | { kind: 'speed-changing'; startOdometerNm: number; startPosition: Point; startHeadingDeg: number; startTimeSeconds: number };
+
+const supportedEventKinds = new Set<string>(Object.values(ModelEventKind));
 
 function makeSnapshot(timeSeconds: number, position: Point, headingDeg: number, speedKn: number): OwnShipSnapshot {
   return {
@@ -22,7 +23,7 @@ function advanceCruise(position: Point, headingDeg: number, speedKn: number, ela
 }
 
 function maneuverKinds(): Set<ModelEvent['kind']> {
-  return new Set([ModelEventKind.SpeedChangeStart, ModelEventKind.SpeedChangeEnd, ModelEventKind.CourseChangeStart, ModelEventKind.CourseChangeEnd]);
+  return new Set([ModelEventKind.SpeedChangeStart, ModelEventKind.SpeedChangeEnd, ModelEventKind.CourseChange]);
 }
 
 export function reconstructOwnShip(events: ModelEvent[]): ReconstructionResult {
@@ -56,6 +57,11 @@ export function reconstructOwnShip(events: ModelEvent[]): ReconstructionResult {
     if (eventSeconds < lastTimeSeconds) {
       status = 'invalid';
       message = 'Events must be entered in chronological order.';
+    }
+
+    if (status === 'accepted' && !supportedEventKinds.has(event.kind)) {
+      status = 'invalid';
+      message = `Unsupported event kind: ${event.kind}`;
     }
 
     if (status === 'accepted' && phase.kind === 'cruise') {
@@ -99,34 +105,16 @@ export function reconstructOwnShip(events: ModelEvent[]): ReconstructionResult {
             phase = { kind: 'cruise' };
           }
           break;
-        case ModelEventKind.CourseChangeStart:
+        case ModelEventKind.CourseChange:
           if (phase.kind !== 'cruise') {
             status = 'invalid';
-            message = 'Course-change start is only valid while cruising.';
+            message = 'Course change is only valid while cruising.';
+          } else if (currentSpeedKn !== 0) {
+            status = 'invalid';
+            message = 'Course change is only valid while stopped.';
           } else {
             currentPosition = eventPosition;
-            phase = {
-              kind: 'course-changing',
-              startPosition: eventPosition,
-              startHeadingDeg: currentHeadingDeg,
-              startSpeedKn: currentSpeedKn,
-              startTimeSeconds: eventSeconds,
-            };
-          }
-          break;
-        case ModelEventKind.CourseChangeEnd:
-          if (phase.kind !== 'course-changing') {
-            status = 'invalid';
-            message = 'Course-change end is only valid after course-change start.';
-          } else {
-            const elapsedHours = secondsToHours(eventSeconds - phase.startTimeSeconds);
-            currentPosition = addPoint(
-              phase.startPosition,
-              circularTurnDisplacement(phase.startHeadingDeg, event.headingDeg, phase.startSpeedKn, elapsedHours),
-            );
             currentHeadingDeg = normalizeAngleDeg(event.headingDeg);
-            currentSpeedKn = phase.startSpeedKn;
-            phase = { kind: 'cruise' };
           }
           break;
         case ModelEventKind.Observation:

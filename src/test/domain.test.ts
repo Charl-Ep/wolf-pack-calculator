@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { absoluteFromRelativeBearing, angularDifferenceDeg, circularTurnDisplacement, circularTurnPath, headingVector, normalizeAngleDeg } from '../domain/geometry';
+import { absoluteFromRelativeBearing, angularDifferenceDeg, headingVector, normalizeAngleDeg } from '../domain/geometry';
 import { formatRelativeTime, parseTimestampSeconds, relativeSeconds, relativeSecondsFromNow } from '../domain/time';
 import { reconstructOwnShip } from '../domain/reconstruct';
 import { estimateTargets } from '../domain/estimation';
@@ -34,29 +34,16 @@ describe('geometry and time utilities', () => {
     expect(formatRelativeTime(123)).toBe('00:02:03');
   });
 
-  it('computes circular turn displacement with shortest turn', () => {
-    const displacement = circularTurnDisplacement(350, 10, 10, 0.1);
-    expect(displacement.y).toBeGreaterThan(0);
-    expect(displacement.x).toBeCloseTo(0, 1);
-  });
-
-  it('samples circular turn display paths along the same endpoint', () => {
-    const endpoint = circularTurnDisplacement(0, 90, 10, 0.1);
-    const path = circularTurnPath(0, 90, 10, 0.1, 8);
-    expect(path.length).toBeGreaterThan(3);
-    expect(path[0]).toEqual({ x: 0, y: 0 });
-    expect(path.at(-1)?.x).toBeCloseTo(endpoint.x, 8);
-    expect(path.at(-1)?.y).toBeCloseTo(endpoint.y, 8);
-  });
 });
 
 describe('own-ship reconstruction and projection', () => {
-  it('handles cruise, course-change, speed-change, and observation snapshots', () => {
+  it('handles cruise, stopped course-change, speed-change, and observation snapshots', () => {
     const events: ModelEvent[] = [
-      { kind: ModelEventKind.Init, timestamp: timestamp('00:00:00'), headingDeg: 0, speedKn: 10 },
+      { kind: ModelEventKind.Init, timestamp: timestamp('00:00:00'), headingDeg: 0, speedKn: 0 },
+      { kind: ModelEventKind.CourseChange, timestamp: timestamp('00:01:00'), headingDeg: 30 },
+      { kind: ModelEventKind.SpeedChangeStart, timestamp: timestamp('00:02:00'), odometerNm: 0 },
+      { kind: ModelEventKind.SpeedChangeEnd, timestamp: timestamp('00:03:00'), odometerNm: 0, speedKn: 10 },
       { kind: ModelEventKind.Observation, timestamp: timestamp('00:06:00'), targetId: 'A', bearingDeg: 90, bearingMode: 'relative' },
-      { kind: ModelEventKind.CourseChangeStart, timestamp: timestamp('00:10:00') },
-      { kind: ModelEventKind.CourseChangeEnd, timestamp: timestamp('00:13:00'), headingDeg: 30 },
       { kind: ModelEventKind.SpeedChangeStart, timestamp: timestamp('00:20:00'), odometerNm: 5 },
       { kind: ModelEventKind.SpeedChangeEnd, timestamp: timestamp('00:24:00'), odometerNm: 5.5, speedKn: 8 },
       { kind: ModelEventKind.Observation, timestamp: timestamp('00:30:00'), targetId: 'A', bearingDeg: 100, bearingMode: 'absolute' },
@@ -65,8 +52,32 @@ describe('own-ship reconstruction and projection', () => {
     const result = reconstructOwnShip(events);
     expect(result.errors).toEqual([]);
     expect(result.observations).toHaveLength(2);
-    expect(result.observations[0].absoluteBearingDeg).toBe(90);
+    expect(result.processedEvents[1].ownShip.position).toEqual({ x: 0, y: 0 });
+    expect(result.processedEvents[1].ownShip.headingDeg).toBe(30);
+    expect(result.observations[0].absoluteBearingDeg).toBe(120);
     expect(result.processedEvents.at(-1)?.ownShip.speedKn).toBe(8);
+  });
+
+  it('rejects course changes while moving', () => {
+    const result = reconstructOwnShip([
+      { kind: ModelEventKind.Init, timestamp: timestamp('00:00:00'), headingDeg: 0, speedKn: 10 },
+      { kind: ModelEventKind.CourseChange, timestamp: timestamp('00:01:00'), headingDeg: 90 },
+    ]);
+
+    expect(result.errors).toContain('Course change is only valid while stopped.');
+    expect(result.processedEvents[1].status).toBe('invalid');
+    expect(result.processedEvents[1].ownShip.headingDeg).toBe(0);
+  });
+
+  it('rejects legacy course-change phase events at runtime', () => {
+    const legacyEvents = [
+      { kind: ModelEventKind.Init, timestamp: timestamp('00:00:00'), headingDeg: 0, speedKn: 0 },
+      { kind: 'course-change-start', timestamp: timestamp('00:01:00') },
+    ] as ModelEvent[];
+    const result = reconstructOwnShip(legacyEvents);
+
+    expect(result.errors).toContain('Unsupported event kind: course-change-start');
+    expect(result.processedEvents[1].status).toBe('invalid');
   });
 
   it('rejects observations during speed changes', () => {
@@ -90,31 +101,29 @@ describe('own-ship reconstruction and projection', () => {
     expect(current?.mode).toBe('cruise');
     expect(current?.snapshot.position.x).toBeCloseTo(1, 5);
     expect(current?.snapshot.position.y).toBeCloseTo(0, 5);
-    expect(current?.headingState).toBe('known');
   });
 
-  it('reports changing heading as structured projection state', () => {
+  it('does not infer a transient course projection mode', () => {
     const events: ModelEvent[] = [
-      { kind: ModelEventKind.Init, timestamp: 100000, headingDeg: 90, speedKn: 10 },
-      { kind: ModelEventKind.CourseChangeStart, timestamp: 160000 },
+      { kind: ModelEventKind.Init, timestamp: 100000, headingDeg: 90, speedKn: 0 },
+      { kind: ModelEventKind.CourseChange, timestamp: 160000, headingDeg: 180 },
     ];
     const reconstruction = reconstructOwnShip(events);
     const current = projectOwnShipNow(events, reconstruction.processedEvents, 220000);
-    expect(current?.mode).toBe('course-changing');
-    expect(current?.headingState).toBe('changing');
+    expect(current?.mode).toBe('cruise');
+    expect(current?.snapshot.headingDeg).toBe(180);
   });
 
-  it('builds own-ship track points using circular turn sampling', () => {
+  it('builds own-ship track points without circular turn sampling', () => {
     const events: ModelEvent[] = [
-      { kind: ModelEventKind.Init, timestamp: timestamp('00:00:00'), headingDeg: 0, speedKn: 10 },
-      { kind: ModelEventKind.CourseChangeStart, timestamp: timestamp('00:06:00') },
-      { kind: ModelEventKind.CourseChangeEnd, timestamp: timestamp('00:12:00'), headingDeg: 90 },
+      { kind: ModelEventKind.Init, timestamp: timestamp('00:00:00'), headingDeg: 0, speedKn: 0 },
+      { kind: ModelEventKind.CourseChange, timestamp: timestamp('00:06:00'), headingDeg: 90 },
     ];
     const reconstruction = reconstructOwnShip(events);
     const track = buildOwnShipTrackPoints(events, reconstruction.processedEvents, undefined);
     const endpoint = reconstruction.processedEvents.at(-1)?.ownShip.position;
 
-    expect(track.length).toBeGreaterThan(3);
+    expect(track).toHaveLength(1);
     expect(endpoint).toBeDefined();
     expect(track.at(-1)?.x).toBeCloseTo(endpoint?.x ?? 0, 8);
     expect(track.at(-1)?.y).toBeCloseTo(endpoint?.y ?? 0, 8);

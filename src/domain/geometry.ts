@@ -64,37 +64,3 @@ export function headingFromVelocity(velocity: Point): number {
   return normalizeAngleDeg(radToDeg(Math.atan2(velocity.x, velocity.y)));
 }
 
-export function shortestTurnDeg(fromDeg: number, toDeg: number): number {
-  return angularDifferenceDeg(toDeg, fromDeg);
-}
-
-export function circularTurnDisplacement(headingStartDeg: number, headingEndDeg: number, speedKn: number, elapsedHours: number): Point {
-  const turnRad = degToRad(shortestTurnDeg(headingStartDeg, headingEndDeg));
-  const arcLengthNm = speedKn * elapsedHours;
-
-  if (Math.abs(turnRad) < 1e-9) {
-    return scalePoint(headingVector(headingStartDeg), arcLengthNm);
-  }
-
-  const startRad = degToRad(headingStartDeg);
-  const endRad = startRad + turnRad;
-  const scale = arcLengthNm / turnRad;
-
-  return {
-    x: scale * (Math.cos(startRad) - Math.cos(endRad)),
-    y: scale * (Math.sin(endRad) - Math.sin(startRad)),
-  };
-}
-export function circularTurnPath(headingStartDeg: number, headingEndDeg: number, speedKn: number, elapsedHours: number, samples = 24): Point[] {
-  const turnDeg = shortestTurnDeg(headingStartDeg, headingEndDeg);
-  const sampleCount = Math.max(2, Math.ceil(Math.abs(turnDeg) / 5), samples);
-  const points: Point[] = [];
-
-  for (let index = 0; index <= sampleCount; index += 1) {
-    const fraction = index / sampleCount;
-    const heading = headingStartDeg + turnDeg * fraction;
-    points.push(circularTurnDisplacement(headingStartDeg, heading, speedKn, elapsedHours * fraction));
-  }
-
-  return points;
-}

@@ -1,10 +1,9 @@
-import { addPoint, circularTurnPath, headingVector, scalePoint } from './geometry';
+import { addPoint, headingVector, scalePoint } from './geometry';
 import { relativeSeconds, secondsToHours } from './time';
 import { ModelEventKind, type ModelEvent, type OwnShipSnapshot, type Point, type ProcessedEvent } from './types';
 
 type TrackPhase =
   | { kind: 'cruise' }
-  | { kind: 'course-changing'; startPosition: Point; startHeadingDeg: number; startSpeedKn: number; startSeconds: number }
   | { kind: 'speed-changing' };
 
 function appendIfDifferent(points: Point[], point: Point): Point[] {
@@ -48,24 +47,11 @@ export function buildOwnShipTrackPoints(events: ModelEvent[], processedEvents: P
         position = { x: 0, y: 0 };
         points = appendIfDifferent(points, position);
         break;
-      case ModelEventKind.CourseChangeStart:
-        phase = { kind: 'course-changing', startPosition: position, startHeadingDeg: headingDeg, startSpeedKn: speedKn, startSeconds: eventSeconds };
+      case ModelEventKind.CourseChange:
+        position = entry.ownShip.position;
+        headingDeg = event.headingDeg;
+        speedKn = entry.ownShip.speedKn;
         points = appendIfDifferent(points, position);
-        break;
-      case ModelEventKind.CourseChangeEnd:
-        if (phase.kind === 'course-changing') {
-          const coursePhase = phase;
-          const elapsedHours = secondsToHours(eventSeconds - coursePhase.startSeconds);
-          const arcPoints = circularTurnPath(coursePhase.startHeadingDeg, event.headingDeg, coursePhase.startSpeedKn, elapsedHours).map((point) => addPoint(coursePhase.startPosition, point));
-          points = [...points, ...arcPoints.slice(1)];
-          position = arcPoints[arcPoints.length - 1];
-          headingDeg = event.headingDeg;
-          speedKn = coursePhase.startSpeedKn;
-        } else {
-          position = entry.ownShip.position;
-          headingDeg = event.headingDeg;
-        }
-        phase = { kind: 'cruise' };
         break;
       case ModelEventKind.SpeedChangeStart:
         phase = { kind: 'speed-changing' };

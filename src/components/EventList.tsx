@@ -4,8 +4,7 @@ import { formatNumber, targetLabel } from './consoleSupport';
 
 type EventListLabels = {
   init: string;
-  courseChangeStart: string;
-  courseChangeEnd: string;
+  courseChange: string;
   speedChangeStart: string;
   speedChangeEnd: string;
   relativeBearing: string;
@@ -18,10 +17,8 @@ function describeEvent(event: ModelEvent, targetLabels: string[], labels: EventL
   switch (event.kind) {
     case ModelEventKind.Init:
       return `${labels.init} ${labels.headingAbbr} ${formatNumber(event.headingDeg, 1)} / ${formatNumber(event.speedKn, 1)} kn`;
-    case ModelEventKind.CourseChangeStart:
-      return labels.courseChangeStart;
-    case ModelEventKind.CourseChangeEnd:
-      return `${labels.courseChangeEnd} ${labels.headingAbbr} ${formatNumber(event.headingDeg, 1)}`;
+    case ModelEventKind.CourseChange:
+      return `${labels.courseChange} ${labels.headingAbbr} ${formatNumber(event.headingDeg, 1)}`;
     case ModelEventKind.SpeedChangeStart:
       return `${labels.speedChangeStart} ${labels.odometerAbbr} ${formatNumber(event.odometerNm, 2)} nm`;
     case ModelEventKind.SpeedChangeEnd:

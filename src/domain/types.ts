@@ -4,8 +4,7 @@ export enum ModelEventKind {
   Init = 'init',
   SpeedChangeStart = 'speed-change-start',
   SpeedChangeEnd = 'speed-change-end',
-  CourseChangeStart = 'course-change-start',
-  CourseChangeEnd = 'course-change-end',
+  CourseChange = 'course-change',
   Observation = 'observation',
 }
 
@@ -42,13 +41,8 @@ export type SpeedChangeEndEvent = {
   speedKn: number;
 };
 
-export type CourseChangeStartEvent = {
-  kind: ModelEventKind.CourseChangeStart;
-  timestamp: number;
-};
-
-export type CourseChangeEndEvent = {
-  kind: ModelEventKind.CourseChangeEnd;
+export type CourseChangeEvent = {
+  kind: ModelEventKind.CourseChange;
   timestamp: number;
   headingDeg: number;
 };
@@ -65,8 +59,7 @@ export type ModelEvent =
   | InitEvent
   | SpeedChangeStartEvent
   | SpeedChangeEndEvent
-  | CourseChangeStartEvent
-  | CourseChangeEndEvent
+  | CourseChangeEvent
   | ObservationEvent;
 
 export type ObservationSnapshot = {

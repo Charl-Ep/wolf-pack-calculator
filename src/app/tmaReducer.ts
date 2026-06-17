@@ -1,4 +1,5 @@
 import { inferMode, type ConsoleMode } from '../domain/projection';
+import { reconstructOwnShip } from '../domain/reconstruct';
 import { ModelEventKind, type BearingMode, type ModelEvent } from '../domain/types';
 import { INITIAL_HEADING, INITIAL_PRECISION, INITIAL_SPEED, TARGET_COUNT, TARGET_IDS } from './tmaDefaults';
 import { TmaActionError } from './tmaErrors';
@@ -32,7 +33,7 @@ export type TmaAction =
   | { kind: 'set-observation-input'; bearingMode: BearingMode; index: number; value: string }
   | { kind: 'set-visible-target'; index: number; value: boolean }
   | { kind: 'reset'; timestamp: number }
-  | { kind: 'toggle-course'; timestamp: number }
+  | { kind: 'change-course'; timestamp: number }
   | { kind: 'toggle-speed'; timestamp: number }
   | { kind: 'submit-observation'; timestamp: number; targetId: string; bearingMode: BearingMode; index: number };
 
@@ -67,12 +68,18 @@ function appendEvent(state: TmaState, event: ModelEvent): TmaState {
 }
 
 function requireObservationMode(mode: ConsoleMode): void {
-  if (mode === 'course-changing') {
-    throw new TmaActionError('observation-disabled-during-course-change');
-  }
   if (mode === 'speed-changing') {
     throw new TmaActionError('observation-disabled-during-speed-change');
   }
+}
+
+function currentSpeedKn(state: TmaState): number {
+  const acceptedEvents = reconstructOwnShip(state.events).processedEvents.filter((event) => event.status === 'accepted');
+  const latest = acceptedEvents[acceptedEvents.length - 1];
+  if (!latest) {
+    throw new Error('TMA state must contain an accepted initialization event.');
+  }
+  return latest.ownShip.speedKn;
 }
 
 export function reduceTmaState(state: TmaState, action: TmaAction): TmaState {
@@ -105,21 +112,18 @@ export function reduceTmaState(state: TmaState, action: TmaAction): TmaState {
       return { ...state, visibleTargets: updateAt(state.visibleTargets, action.index, action.value) };
     case 'reset':
       return { ...state, events: [makeInitEvent(state.initialHeading, state.initialSpeed, action.timestamp)] };
-    case 'toggle-course':
+    case 'change-course':
       if (mode === 'speed-changing') {
         throw new TmaActionError('course-action-disabled-during-speed-change');
       }
-      if (mode === 'course-changing') {
-        return appendEvent(state, { kind: ModelEventKind.CourseChangeEnd, timestamp: action.timestamp, headingDeg: state.courseHeading });
-      }
       if (mode === 'cruise') {
-        return appendEvent(state, { kind: ModelEventKind.CourseChangeStart, timestamp: action.timestamp });
+        if (currentSpeedKn(state) !== 0) {
+          throw new TmaActionError('course-change-requires-zero-speed');
+        }
+        return appendEvent(state, { kind: ModelEventKind.CourseChange, timestamp: action.timestamp, headingDeg: state.courseHeading });
       }
-      throw new TmaActionError('course-end-requires-course-change');
+      throw new TmaActionError('course-action-disabled-during-speed-change');
     case 'toggle-speed':
-      if (mode === 'course-changing') {
-        throw new TmaActionError('speed-action-disabled-during-course-change');
-      }
       if (mode === 'speed-changing') {
         return appendEvent(state, { kind: ModelEventKind.SpeedChangeEnd, timestamp: action.timestamp, odometerNm: state.odometerNm, speedKn: state.speedKn });
       }

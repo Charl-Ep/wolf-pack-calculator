@@ -40,7 +40,7 @@ describe('tma reducer', () => {
 
   it('throws recoverable action error without mutating state for invalid observations', () => {
     const withInput = reduceTmaState(initialTmaState(100000), { kind: 'set-observation-input', bearingMode: 'relative', index: 0, value: '12' });
-    const state = reduceTmaState(withInput, { kind: 'toggle-course', timestamp: 110000 });
+    const state = reduceTmaState(withInput, { kind: 'toggle-speed', timestamp: 110000 });
 
     expect(() => reduceTmaState(state, { kind: 'submit-observation', timestamp: 120000, targetId: '1', bearingMode: 'relative', index: 0 }))
       .toThrow(TmaActionError);
@@ -48,25 +48,33 @@ describe('tma reducer', () => {
     expect(state.observationInputs.relative[0]).toBe('12');
   });
 
-  it('derives mode from latest state instead of stale caller data', () => {
-    const started = reduceTmaState(initialTmaState(100000), { kind: 'toggle-course', timestamp: 110000 });
-    const ended = reduceTmaState(started, { kind: 'toggle-course', timestamp: 120000 });
+  it('appends stopped course-change events without entering a transient mode', () => {
+    const state = reduceTmaState(initialTmaState(100000), { kind: 'change-course', timestamp: 110000 });
 
-    expect(ended.events.map((event) => event.kind)).toEqual([
+    expect(state.events.map((event) => event.kind)).toEqual([
       ModelEventKind.Init,
-      ModelEventKind.CourseChangeStart,
-      ModelEventKind.CourseChangeEnd,
+      ModelEventKind.CourseChange,
     ]);
+    expect(state.events[1].kind === ModelEventKind.CourseChange ? state.events[1].headingDeg : undefined).toBe(0);
+  });
+
+  it('throws recoverable action error for course changes while moving', () => {
+    const state = reduceTmaState(initialTmaState(100000), { kind: 'set-initial-speed', value: 8 });
+    const resetMoving = reduceTmaState(state, { kind: 'reset', timestamp: 110000 });
+
+    expect(() => reduceTmaState(resetMoving, { kind: 'change-course', timestamp: 120000 }))
+      .toThrow(TmaActionError);
+    expect(resetMoving.events).toHaveLength(1);
   });
 });
 
 describe('i18n and toast', () => {
   it('localizes recoverable action errors in Chinese and English', () => {
-    const error = new TmaActionError('observation-disabled-during-course-change');
+    const error = new TmaActionError('course-change-requires-zero-speed');
     const key = messageKeyForTmaActionError(error);
 
-    expect(translate('zh-CN', key)).toContain('变向中');
-    expect(translate('en-US', key)).toContain('course changes');
+    expect(translate('zh-CN', key)).toContain('航速');
+    expect(translate('en-US', key)).toContain('0 kn');
   });
 
   it('notifies toast subscribers and supports dismissal', () => {

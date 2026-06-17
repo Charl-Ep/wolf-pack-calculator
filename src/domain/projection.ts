@@ -2,12 +2,11 @@ import { addPoint, angularDifferenceDeg, bearingFromTo, headingVector, normalize
 import { relativeSeconds, relativeSecondsFromNow, secondsToHours } from './time';
 import { ModelEventKind, type ModelEvent, OwnShipSnapshot, Point, ProcessedEvent, TargetEstimate } from './types';
 
-export type ConsoleMode = 'cruise' | 'course-changing' | 'speed-changing';
+export type ConsoleMode = 'cruise' | 'speed-changing';
 
 export type CurrentOwnShipState = {
   mode: ConsoleMode;
   snapshot: OwnShipSnapshot;
-  headingState: 'known' | 'changing';
 };
 
 export type ProjectedTarget = {
@@ -44,12 +43,6 @@ export function inferMode(events: ModelEvent[]): ConsoleMode {
     if (event.kind === ModelEventKind.SpeedChangeEnd) {
       mode = 'cruise';
     }
-    if (event.kind === ModelEventKind.CourseChangeStart) {
-      mode = 'course-changing';
-    }
-    if (event.kind === ModelEventKind.CourseChangeEnd) {
-      mode = 'cruise';
-    }
   }
   return mode;
 }
@@ -72,7 +65,6 @@ export function projectOwnShipNow(events: ModelEvent[], processedEvents: Process
     return {
       mode,
       snapshot: snapshot(nowSeconds, latest.ownShip.position, latest.ownShip.headingDeg, latest.ownShip.speedKn),
-      headingState: mode === 'course-changing' ? 'changing' : 'known',
     };
   }
 
@@ -83,7 +75,6 @@ export function projectOwnShipNow(events: ModelEvent[], processedEvents: Process
   return {
     mode,
     snapshot: snapshot(nowSeconds, position, latest.ownShip.headingDeg, latest.ownShip.speedKn),
-    headingState: 'known',
   };
 }
 

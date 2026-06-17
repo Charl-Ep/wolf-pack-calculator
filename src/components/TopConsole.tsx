@@ -8,7 +8,6 @@ type TopConsoleModel = {
     reset: string;
     newHeading: string;
     course: string;
-    courseEnd: string;
     odometer: string;
     speed: string;
     speedChange: string;
@@ -36,7 +35,7 @@ type TopConsoleModel = {
   setSpeed: (value: number) => void;
   setMeasurementPrecision: (value: number) => void;
   reset: () => void;
-  toggleCourse: () => void;
+  changeCourse: () => void;
   toggleSpeed: () => void;
 };
 
@@ -46,7 +45,6 @@ type TopConsoleProps = {
 
 export function TopConsole({ model }: TopConsoleProps) {
   const courseDisabled = model.mode === 'speed-changing';
-  const speedDisabled = model.mode === 'course-changing';
 
   return (
     <div className="control-row">
@@ -56,13 +54,13 @@ export function TopConsole({ model }: TopConsoleProps) {
         <button type="button" onClick={model.reset}>{model.labels.reset}</button>
       </div>
       <div className="control-module grouped-module">
-        <label>{model.labels.newHeading}<input type="number" value={model.courseHeading} disabled={model.mode === 'cruise' || courseDisabled} onChange={(event) => model.setCourseHeading(Number(event.target.value))} /></label>
-        <button type="button" disabled={courseDisabled} onClick={model.toggleCourse}>{model.mode === 'course-changing' ? model.labels.courseEnd : model.labels.course}</button>
+        <label>{model.labels.newHeading}<input type="number" value={model.courseHeading} disabled={courseDisabled} onChange={(event) => model.setCourseHeading(Number(event.target.value))} /></label>
+        <button type="button" disabled={courseDisabled} onClick={model.changeCourse}>{model.labels.course}</button>
       </div>
       <div className="control-module grouped-module">
-        <label>{model.labels.odometer}<input type="number" value={model.odometerNm} disabled={speedDisabled} onChange={(event) => model.setOdometer(Number(event.target.value))} /></label>
-        <label>{model.labels.speed}<input type="number" value={model.speedKn} disabled={model.mode === 'cruise' || speedDisabled} onChange={(event) => model.setSpeed(Number(event.target.value))} /></label>
-        <button type="button" disabled={speedDisabled} onClick={model.toggleSpeed}>{model.mode === 'speed-changing' ? model.labels.speedChangeEnd : model.labels.speedChange}</button>
+        <label>{model.labels.odometer}<input type="number" value={model.odometerNm} onChange={(event) => model.setOdometer(Number(event.target.value))} /></label>
+        <label>{model.labels.speed}<input type="number" value={model.speedKn} disabled={model.mode === 'cruise'} onChange={(event) => model.setSpeed(Number(event.target.value))} /></label>
+        <button type="button" onClick={model.toggleSpeed}>{model.mode === 'speed-changing' ? model.labels.speedChangeEnd : model.labels.speedChange}</button>
       </div>
       <div className="control-module status-module">
         <label>{model.labels.measurementPrecision}<input type="number" step="0.01" min="0.001" value={model.measurementPrecisionDeg} onChange={(event) => model.setMeasurementPrecision(Number(event.target.value))} /></label>
