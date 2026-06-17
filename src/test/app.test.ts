@@ -4,6 +4,14 @@ import { messageKeyForTmaActionError, TmaActionError } from '../app/tmaErrors';
 import { initialTmaState, reduceTmaState } from '../app/tmaReducer';
 import { toast } from '../app/toast';
 import { ModelEventKind } from '../domain/types';
+import {
+  displayOdometer,
+  displaySpeed,
+  odometerFromDisplay,
+  parseCommittedNumber,
+  resolveUnitInputCommit,
+  speedFromDisplay,
+} from '../components/unitInputs';
 
 describe('tma reducer', () => {
   it('updates draft-only state without creating model events', () => {
@@ -86,5 +94,34 @@ describe('i18n and toast', () => {
     unsubscribe();
 
     expect(snapshots).toEqual([0, 1, 0]);
+  });
+});
+
+describe('unit postfix input helpers', () => {
+  it('converts and formats odometer display units', () => {
+    expect(displayOdometer(1, 'm')).toBe('1852.0');
+    expect(displayOdometer(1, 'nm')).toBe('1.0000');
+    expect(odometerFromDisplay(1852, 'm')).toBeCloseTo(1, 8);
+  });
+
+  it('converts and formats speed display units', () => {
+    expect(displaySpeed(10, 'kn')).toBe('10.0');
+    expect(displaySpeed(10, 'm/s')).toBe('5.1');
+    expect(speedFromDisplay(5.144444444444445, 'm/s')).toBeCloseTo(10, 8);
+  });
+
+  it('parses empty text as zero and rejects non-numeric text', () => {
+    expect(parseCommittedNumber('')).toBe(0);
+    expect(parseCommittedNumber('   ')).toBe(0);
+    expect(parseCommittedNumber('12.5')).toBe(12.5);
+    expect(parseCommittedNumber('abc')).toBeUndefined();
+  });
+
+  it('resolves invalid commits to the previous display value', () => {
+    const rejected = resolveUnitInputCommit('abc', '12.0', (value) => value, (value) => value.toFixed(1));
+    const accepted = resolveUnitInputCommit('', '12.0', (value) => value, (value) => value.toFixed(1));
+
+    expect(rejected).toEqual({ kind: 'rejected', display: '12.0' });
+    expect(accepted).toEqual({ kind: 'accepted', value: 0, display: '0.0' });
   });
 });

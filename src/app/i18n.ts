@@ -4,6 +4,7 @@ export type Locale = 'zh-CN' | 'en-US';
 
 export type MessageKey =
   | TmaMessageKey
+  | 'error.notANumber'
   | 'label.mode'
   | 'label.elapsed'
   | 'label.heading'
@@ -43,6 +44,7 @@ const messages: Record<Locale, Record<MessageKey, string>> = {
     'error.courseChangeRequiresZeroSpeed': '当前航速不为 0，不能变向。',
     'error.speedEndRequiresSpeedChange': '当前不在变速状态，不能结束变速。',
     'error.invalidObservationInput': '观测角度不是有效数字。',
+    'error.notANumber': 'Not a number',
     'label.mode': '模式',
     'label.elapsed': '相对计时',
     'label.heading': '航向',
@@ -54,8 +56,8 @@ const messages: Record<Locale, Record<MessageKey, string>> = {
     'label.course': '变向',
     'label.odometer': '航程',
     'label.measurementPrecision': '测量精度',
-    'label.speedChange': '变速',
-    'label.speedChangeEnd': '变速结束',
+    'label.speedChange': '开始变速',
+    'label.speedChangeEnd': '结束变速',
     'label.target': '目标',
     'label.observation': '观测',
     'label.relativeBearing': '相对方位',
@@ -81,6 +83,7 @@ const messages: Record<Locale, Record<MessageKey, string>> = {
     'error.courseChangeRequiresZeroSpeed': 'Course changes require current speed to be 0 kn.',
     'error.speedEndRequiresSpeedChange': 'Speed change cannot end because the calculator is not speed-changing.',
     'error.invalidObservationInput': 'Observation bearing is not a valid number.',
+    'error.notANumber': 'Not a number',
     'label.mode': 'Mode',
     'label.elapsed': 'Elapsed',
     'label.heading': 'Heading',
@@ -92,8 +95,8 @@ const messages: Record<Locale, Record<MessageKey, string>> = {
     'label.course': 'Course',
     'label.odometer': 'Odometer',
     'label.measurementPrecision': 'Precision',
-    'label.speedChange': 'Speed',
-    'label.speedChangeEnd': 'End speed',
+    'label.speedChange': 'Start change',
+    'label.speedChangeEnd': 'End change',
     'label.target': 'Target',
     'label.observation': 'Bearing',
     'label.relativeBearing': 'Rel bearing',

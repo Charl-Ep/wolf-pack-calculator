@@ -83,6 +83,7 @@ export function useTmaCalculator() {
         mode: t('label.mode'),
         elapsed: t('label.elapsed'),
         heading: t('label.heading'),
+        notANumber: t('error.notANumber'),
       },
       initialHeading: state.initialHeading,
       initialSpeed: state.initialSpeed,
@@ -104,6 +105,7 @@ export function useTmaCalculator() {
       reset: () => applyAction({ kind: 'reset', timestamp: Date.now() }),
       changeCourse: () => applyAction({ kind: 'change-course', timestamp: Date.now() }),
       toggleSpeed: () => applyAction({ kind: 'toggle-speed', timestamp: Date.now() }),
+      showError: (message: string) => toast.error(message),
     },
     targets: {
       labels: {
