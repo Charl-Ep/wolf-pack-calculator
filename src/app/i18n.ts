@@ -5,6 +5,7 @@ export type Locale = 'zh-CN' | 'en-US';
 export type MessageKey =
   | TmaMessageKey
   | 'label.mode'
+  | 'label.elapsed'
   | 'label.heading'
   | 'label.speed'
   | 'label.initialHeading'
@@ -49,6 +50,7 @@ const messages: Record<Locale, Record<MessageKey, string>> = {
     'error.speedEndRequiresSpeedChange': '当前不在变速状态，不能结束变速。',
     'error.invalidObservationInput': '观测角度不是有效数字。',
     'label.mode': '模式',
+    'label.elapsed': '相对计时',
     'label.heading': '航向',
     'label.speed': '航速',
     'label.initialHeading': '初始航向',
@@ -92,6 +94,7 @@ const messages: Record<Locale, Record<MessageKey, string>> = {
     'error.speedEndRequiresSpeedChange': 'Speed change cannot end because the calculator is not speed-changing.',
     'error.invalidObservationInput': 'Observation bearing is not a valid number.',
     'label.mode': 'Mode',
+    'label.elapsed': 'Elapsed',
     'label.heading': 'Heading',
     'label.speed': 'Speed',
     'label.initialHeading': 'Initial hdg',

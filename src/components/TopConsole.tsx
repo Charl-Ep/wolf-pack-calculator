@@ -15,6 +15,7 @@ type TopConsoleModel = {
     speedChangeEnd: string;
     measurementPrecision: string;
     mode: string;
+    elapsed: string;
     heading: string;
   };
   initialHeading: number;
@@ -25,6 +26,7 @@ type TopConsoleModel = {
   measurementPrecisionDeg: number;
   mode: ConsoleMode;
   modeDisplay: string;
+  relativeTimeDisplay: string;
   headingDisplay: string;
   currentSpeedKn: number;
   setInitialHeading: (value: number) => void;
@@ -66,6 +68,7 @@ export function TopConsole({ model }: TopConsoleProps) {
         <label>{model.labels.measurementPrecision}<input type="number" step="0.01" min="0.001" value={model.measurementPrecisionDeg} onChange={(event) => model.setMeasurementPrecision(Number(event.target.value))} /></label>
         <div className="status-grid">
           <span>{model.labels.mode}</span><strong>{model.modeDisplay}</strong>
+          <span>{model.labels.elapsed}</span><strong>{model.relativeTimeDisplay}</strong>
           <span>{model.labels.heading}</span><strong>{model.headingDisplay}</strong>
           <span>{model.labels.speed}</span><strong>{formatNumber(model.currentSpeedKn, 1)} kn</strong>
         </div>

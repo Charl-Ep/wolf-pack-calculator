@@ -4,6 +4,7 @@ import { initialTmaState, reduceTmaState, type TmaAction, type TmaState } from '
 import { inferMode, projectOwnShipNow } from '../domain/projection';
 import { reconstructOwnShip } from '../domain/reconstruct';
 import { buildOwnShipTrackPoints } from '../domain/track';
+import { formatRelativeTime, relativeSecondsFromNow } from '../domain/time';
 import { defaultLocale, translate, type MessageKey } from './i18n';
 import { messageKeyForTmaActionError, TmaActionError } from './tmaErrors';
 import { toast } from './toast';
@@ -62,6 +63,7 @@ export function useTmaCalculator() {
   );
   const current = useMemo(() => projectOwnShipNow(state.events, reconstruction.processedEvents, nowMs), [nowMs, reconstruction.processedEvents, state.events]);
   const mode = current?.mode ?? inferMode(state.events);
+  const relativeTimeDisplay = formatRelativeTime(relativeSecondsFromNow(nowMs, state.events[0].timestamp));
   const targetMap = useMemo(() => new Map(targets.map((target) => [target.targetId, target])), [targets]);
   const ownShipTrackPoints = useMemo(
     () => buildOwnShipTrackPoints(state.events, reconstruction.processedEvents, current?.snapshot),
@@ -83,6 +85,7 @@ export function useTmaCalculator() {
         speedChangeEnd: t('label.speedChangeEnd'),
         measurementPrecision: t('label.measurementPrecision'),
         mode: t('label.mode'),
+        elapsed: t('label.elapsed'),
         heading: t('label.heading'),
       },
       initialHeading: state.initialHeading,
@@ -93,6 +96,7 @@ export function useTmaCalculator() {
       measurementPrecisionDeg: state.measurementPrecisionDeg,
       mode,
       modeDisplay: modeDisplay(mode, t),
+      relativeTimeDisplay,
       headingDisplay: headingDisplay(current, t),
       currentSpeedKn: current?.snapshot.speedKn ?? 0,
       setInitialHeading: (value: number) => applyAction({ kind: 'set-initial-heading', value }),
